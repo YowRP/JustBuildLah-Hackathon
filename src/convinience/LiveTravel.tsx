@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mapsDestination, stationExit } from "./rendezvous";
 import type { ConfirmedMeetupView, ParticipantPrivateInput } from "./contract";
 
 const destinations = {
@@ -14,6 +15,8 @@ export function LiveTravel({ travel, participants }: {
   const [mapError, setMapError] = useState(false);
 
   if (!destination) return null;
+  const exit = stationExit(travel);
+  const target = exit ? mapsDestination(exit) : destination.station + ", Singapore";
   const mapParams = new URLSearchParams({
     layerchosen: "default", latitude: String(destination.lat), longitude: String(destination.lng),
     zoom: "16", width: "512", height: "320", points: JSON.stringify([destination.lat, destination.lng]),
@@ -28,15 +31,16 @@ export function LiveTravel({ travel, participants }: {
             width={512} height={320} alt={`Street map around ${destination.station}`}
             onError={() => setMapError(true)} />
         )}
-        <figcaption>Map around {destination.station} · Singapore Land Authority OneMap</figcaption>
+        <figcaption>Station-area preview around {destination.station} · Singapore Land Authority OneMap</figcaption>
       </figure>
+      {exit && <p>Confirmed meeting point <strong>{exit.name}</strong></p>}
       <ul className="cv-travel-arrivals" aria-label="Live travel links">
         <li><a href={`https://www.google.com/maps/search/?${new URLSearchParams({
-          api: "1", query: destination.station + ", Singapore",
-        })}`} target="_blank" rel="noopener noreferrer">Open destination map in Google Maps</a></li>
+          api: "1", query: target,
+        })}`} target="_blank" rel="noopener noreferrer">{exit ? "Open Exit A in Google Maps" : "Open destination map in Google Maps"}</a></li>
         {participants.map((person) => {
           const params = new URLSearchParams({ api: "1", origin: `${person.startingArea} MRT Station, Singapore`,
-            destination: `${destination.station}, Singapore`, travelmode: "transit" });
+            destination: target, travelmode: "transit" });
           return <li key={person.id}><a href={`https://www.google.com/maps/dir/?${params}`} target="_blank" rel="noopener noreferrer">
             {person.name === "You" ? "Your" : `${person.name}’s`} transit directions in Google Maps
           </a></li>;

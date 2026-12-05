@@ -8,10 +8,13 @@ assets["/"] = ["text/html; charset=utf-8", await readFile("dist/index.html", "ut
 assets["/travel"] = assets["/"];
 const routes = (await readFile("worker/routes.js", "utf8")).replace("export async function", "async function");
 const travelConditions = await readFile("worker/travel-conditions.js", "utf8");
+const outing = await readFile("worker/outing-review.js", "utf8");
+const engine = (await readFile("src/demo/engine.js", "utf8")).replace(/^export (const|function) /gm, "$1 ");
 await mkdir("dist/server", { recursive: true });
-await writeFile("dist/server/index.js", routes + "\n" + travelConditions + "\nconst assets = " + JSON.stringify(assets) + `;
+await writeFile("dist/server/index.js", [engine, routes, outing, travelConditions].join("\n") + "\nconst assets = " + JSON.stringify(assets) + `;
 export default { async fetch(request, env) {
   const path = new URL(request.url).pathname;
+  if (path === "/api/bus-191-arrivals") return bus191Arrivals(request, env);
   if (path === "/api/travel-conditions") return liveTravelConditions(request, env);
   if (path.startsWith("/api/shared/")) {
     try { return await sharedMeetups(request, env.DB); }

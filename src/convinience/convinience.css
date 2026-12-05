@@ -1199,3 +1199,112 @@ body {
 }
 .cv-backup-legs svg, .cv-road-detour svg { flex: 0 0 auto; margin-top: .2rem; }
 .cv-backup-legs span, .cv-backup-legs a, .cv-road-detour a { display: block; }
+
+.cv-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.cv-disruption-rail {
+  padding: .8rem 1rem;
+  border: 1px solid #efcbb8;
+  border-radius: .7rem;
+  background: #fff7f0;
+}
+
+.cv-disruption-rail h4 { margin: 0; }
+.cv-disruption-rail p { margin-block: .35rem .6rem; }
+.cv-affected-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .42rem;
+  list-style: none;
+  padding: .55rem 0 0;
+  margin: 0;
+  border-top: 3px dashed #a13d19;
+}
+
+.cv-affected-stops li {
+  font-size: .875rem;
+  color: #6e2c12;
+  background: #ffeadb;
+  border-radius: .4rem;
+  padding: .2rem .4rem;
+}
+
+.cv-travel-arrivals .cv-backup-legs li {
+  border: 0;
+  border-left: 4px solid #14796a;
+  border-radius: 0;
+  margin-inline-start: .6rem;
+  padding-block: .35rem;
+}
+
+.cv-bus-transfer {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  padding: .75rem;
+  background: #e7f1fa;
+  border-radius: .6rem;
+}
+
+.cv-bus-transfer svg { flex: 0 0 auto; }
+.cv-bus-transfer strong, .cv-bus-transfer span, .cv-bus-transfer small { display: block; }
+.cv-bus-transfer p { margin-block: .35rem 0; }
+
+.cv-bus-transfer .cv-bus-stop-inline { display: inline; }
+
+:root,
+body {
+  color: #162e2b;
+  background: #f7f3e8;
+}
+
+.cv-card {
+  background: #fffdf7;
+}
+
+.cv-btn-primary {
+  background: #0e3b38;
+}
+
+.cv-compass-mark {
+  position: relative;
+  isolation: isolate;
+  color: #e4c882;
+  background: linear-gradient(145deg, #1a504a, #0a302f);
+  box-shadow: 0 8px 18px -12px #0a302f;
+}
+
+.cv-compass-mark::before {
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #f7f3e8a6;
+  border-top-color: transparent;
+  border-radius: 50%;
+  transform: rotate(18deg);
+  content: "";
+}
+
+.cv-outing-stops {
+  display: grid;
+  gap: 12px;
+  padding-left: 1.25rem;
+}
+
+.cv-outing-stops li {
+  padding: 8px 12px;
+  border-left: 2px solid #c6a568;
+}
+
+.cv-outing-stops li span,
+.cv-outing-stops li a {
+  display: block;
+  margin-top: 4px;
+}
+
+.cv-outing-review > button + button {
+  margin-left: 8px;
+}

@@ -1,4 +1,7 @@
 import { CarFront, Footprints, TrainFront } from "lucide-react";
+import { exitMapUrl, mapsDestination, type stationExit } from "./rendezvous";
+import { BusTransfer } from "./BusTransfer";
+import { RailDisruptionMap, type RailSegment } from "./RailDisruptionMap";
 import type { ParticipantPrivateInput } from "./contract";
 
 const stationLines = {
@@ -52,16 +55,18 @@ function routeTo(origin: string, destination: string, affectedLines: string[]) {
   return last === destination ? legs : [...legs, { from: last, to: destination }];
 }
 
-function mapDirections(destination: string, mode: string, origin?: string) {
-  const params = new URLSearchParams({ api: "1", destination: `${destination} MRT Station, Singapore`, travelmode: mode });
+function mapDirections(destination: string, mode: string, origin?: string, exit?: ReturnType<typeof stationExit>) {
+  const params = new URLSearchParams({ api: "1", destination: exit ? mapsDestination(exit) : `${destination} MRT Station, Singapore`, travelmode: mode });
   if (origin) params.set("origin", `${origin} MRT Station, Singapore`);
   return "https://www.google.com/maps/dir/?" + params;
 }
 
-export function BackupDirections({ participants, destination, affectedLines, simulated, roadIncident }: {
+export function BackupDirections({ participants, destination, affectedLines, affectedSegments, simulated, roadIncident, exit }: {
   participants: ParticipantPrivateInput[];
   destination: string;
+  exit?: ReturnType<typeof stationExit>;
   affectedLines: string[];
+  affectedSegments: RailSegment[];
   simulated: boolean;
   roadIncident?: { lat: number; lng: number };
 }) {
@@ -70,18 +75,22 @@ export function BackupDirections({ participants, destination, affectedLines, sim
     return legs ? [{ person, legs }] : [];
   });
 
-  if (!alternatives.length && !roadIncident) return null;
+  const showRail = simulated || affectedSegments.length > 0;
+  const showBus = alternatives.some(({ legs }) => legs.some((leg) =>
+    leg.from === "one-north" && leg.to === "Buona Vista") && legs[1]?.line === "EWL");
+  if (!alternatives.length && !roadIncident && !showRail) return null;
 
   return <section className="cv-backup-directions" aria-labelledby="cv-backup-directions">
     <h3 id="cv-backup-directions">Backup directions</h3>
+    <RailDisruptionMap simulated={simulated} segments={affectedSegments} />
     {alternatives.length > 0 && <>
       <p>{simulated
         ? "Example disruption. The station changes below use Singapore’s MRT network."
         : "Suggested station changes avoid the lines listed in the current LTA alert."}</p>
       <ul className="cv-travel-arrivals">
         {alternatives.map(({ person, legs }) => <li key={person.id}>
-          <strong>{person.name} · {person.startingArea} to {destination}</strong>
-          {legs.length ? <ol className="cv-backup-legs">
+          <strong>{person.name} · {person.startingArea} to {exit?.name ?? destination}</strong>
+          {legs.length ? <ol aria-label="Backup route and transfer stations" className="cv-backup-legs">
             {legs.map((leg) => <li key={leg.from + leg.to}>
               {leg.line ? <TrainFront size={17} aria-hidden="true" /> : <Footprints size={17} aria-hidden="true" />}
               <div>
@@ -91,21 +100,28 @@ export function BackupDirections({ participants, destination, affectedLines, sim
                   target="_blank" rel="noopener noreferrer">Map to {leg.to}</a>
               </div>
             </li>)}
+            {exit && <li>
+              <Footprints size={17} aria-hidden="true" />
+              <div><strong>Follow station signs to Exit A</strong><span>Meet at {exit.name}.</span>
+                <a href={exitMapUrl(exit)} target="_blank" rel="noopener noreferrer">Map to Exit A</a>
+              </div>
+            </li>}
           </ol> : <>
             <p>No station-by-station backup is available for these affected lines.</p>
-            <a href={mapDirections(destination, "transit", person.startingArea)} target="_blank" rel="noopener noreferrer">
+            <a href={mapDirections(destination, "transit", person.startingArea, exit)} target="_blank" rel="noopener noreferrer">
               Open transit options in Google Maps
             </a>
           </>}
         </li>)}
       </ul>
     </>}
+    {showBus && <BusTransfer />}
     {roadIncident && <div className="cv-road-detour">
       <CarFront size={20} aria-hidden="true" />
       <div>
         <strong>Driving around a reported incident</strong>
         <p>Google Maps can show current driving alternatives. The incident pin shows the reported location.</p>
-        <a href={mapDirections(destination, "driving")} target="_blank" rel="noopener noreferrer">Show driving alternatives</a>
+        <a href={mapDirections(destination, "driving", undefined, exit)} target="_blank" rel="noopener noreferrer">Show driving alternatives</a>
         <a href={`https://www.google.com/maps/search/?api=1&query=${roadIncident.lat}%2C${roadIncident.lng}`}
           target="_blank" rel="noopener noreferrer">View incident on the map</a>
       </div>

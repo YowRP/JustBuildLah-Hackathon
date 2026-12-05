@@ -16,15 +16,36 @@ async function readLta(endpoint, key) {
   return (await response.json()).value;
 }
 
+function busAdvisory(messages) {
+  if (!Array.isArray(messages)) return null;
+  for (const item of messages) {
+    if (typeof item.Content !== "string") continue;
+    const services = item.Content.match(/\bbus services?\s+((?:\d{1,3}[A-Z]?(?:\s*(?:,|and|&|\/)\s*)?)+)/i)?.[1]
+      .match(/\d{1,3}[A-Z]?/gi);
+    if (!services?.length) continue;
+    const skipped = item.Content.match(/\b(?:bus stops? skipped|skipped bus stops?)\s*:\s*((?:(?:BS\s*)?\d{5}(?:\s*(?:,|and|&|\/)\s*)?)+)/i)?.[1]
+      .match(/\d{5}/g) ?? [];
+    return { services: [...new Set(services.map((service) => service.toUpperCase()))], skippedStops: [...new Set(skipped)] };
+  }
+  return null;
+}
+
 async function railConditions(key) {
   const value = await readLta("TrainServiceAlerts", key);
   if (![1, 2].includes(value?.Status)) return null;
   const message = value.Message?.find?.((item) => typeof item.Content === "string" && item.Content.trim())?.Content;
-  const lines = Array.isArray(value.AffectedSegments) ? [...new Set(value.AffectedSegments
-    .map((segment) => segment.Line).filter((line) => typeof line === "string"))] : [];
+  const stationCodes = (entry) => typeof entry === "string" ? [...new Set(entry.match(/\b[A-Z]{1,3}\d{1,3}\b/g) ?? [])] : [];
+  const segments = Array.isArray(value.AffectedSegments) ? value.AffectedSegments
+    .filter((segment) => typeof segment.Line === "string")
+    .map((segment) => ({
+      line: segment.Line, stations: stationCodes(segment.Stations), freeShuttle: stationCodes(segment.FreeMRTShuttle),
+    })) : [];
+  const lines = [...new Set(segments.map(({ line }) => line))];
   return {
     title: value.Status === 2 ? "MRT disruption reported" : message || lines.length ? "Public transport advisory" : "No major MRT disruption reported",
     affectedLines: lines,
+    affectedSegments: segments,
+    busAdvisory: busAdvisory(value.Message),
     detail: message?.slice(0, 260) || lines.map((line) => lineLabels[line] ?? line).join(", ") || "Network-wide LTA status",
   };
 }
@@ -80,4 +101,26 @@ async function liveTravelConditions(request, env) {
   return Response.json({
     ...conditions, checkedAt: hasData ? new Date().toISOString() : null,
   }, { headers: { "Cache-Control": hasData ? "public, max-age=60" : "no-store" } });
+}
+
+async function bus191Arrivals(request, env) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  const key = env.LTA_DATAMALL_ACCOUNT_KEY?.trim();
+  if (!key) return Response.json({ arrivals: [] }, { status: 503 });
+  try {
+    const response = await fetch(ltaBase + "v3/BusArrival?BusStopCode=18051&ServiceNo=191", {
+      headers: { AccountKey: key, Accept: "application/json" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return Response.json({ arrivals: [] }, { status: 502 });
+    const data = await response.json();
+    const service = data.Services?.find((item) => item.ServiceNo === "191");
+    const now = Date.now();
+    const arrivals = service ? [service.NextBus, service.NextBus2, service.NextBus3]
+      .filter((bus) => Date.parse(bus?.EstimatedArrival) >= now)
+      .map((bus) => ({ time: bus.EstimatedArrival, monitored: Number(bus.Monitored) === 1 })) : [];
+    return Response.json({ arrivals }, { headers: { "Cache-Control": "public, max-age=20" } });
+  } catch {
+    return Response.json({ arrivals: [] }, { status: 502 });
+  }
 }

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { CarFront, Cloud, CloudLightning, CloudMoon, CloudRain, CloudSun, Sun, TrainFront, UsersRound } from "lucide-react";
+import { BusFront } from "lucide-react";
+import { busStopLink } from "./BusTransfer";
+import type { RailSegment } from "./RailDisruptionMap";
+import { routeToMeetingPoint, type stationExit } from "./rendezvous";
 import { BackupDirections } from "./BackupDirections";
 import { useTravelWeather } from "./useTravelWeather";
 import type { ConfirmedMeetupView, ParticipantPrivateInput } from "./contract";
@@ -31,7 +35,7 @@ export function directions(destination: string, origin?: string, mode = "transit
 
 type LiveCondition = { title: string; detail: string };
 type LiveConditions = {
-  rail: (LiveCondition & { affectedLines?: string[] }) | null;
+  rail: (LiveCondition & { affectedLines?: string[]; affectedSegments?: RailSegment[]; busAdvisory?: { services: string[]; skippedStops: string[] } | null }) | null;
   roads: (LiveCondition & { incident?: { lat: number; lng: number } }) | null;
   crowd: LiveCondition | null;
   checkedAt: string | null;
@@ -41,9 +45,10 @@ const updateTime = new Intl.DateTimeFormat("en-SG", {
   timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit",
 });
 
-export function TravelOverview({ travel, participants }: {
+export function TravelOverview({ travel, participants, exit }: {
   travel: ConfirmedMeetupView;
   participants: ParticipantPrivateInput[];
+  exit?: ReturnType<typeof stationExit>;
 }) {
   const current = spots.find((spot) => spot.id === travel.venueId);
   const alternate = spots.find((spot) => spot.id !== travel.venueId);
@@ -150,9 +155,22 @@ export function TravelOverview({ travel, participants }: {
       </div>
       {!disruption.active && live?.checkedAt && <small>LTA checked at {updateTime.format(new Date(live.checkedAt))} SGT</small>}
     </section>
-    <BackupDirections participants={participants}
+    {!disruption.active && live?.rail?.busAdvisory && <section className="cv-bus-transfer" aria-label="Affected buses">
+      <BusFront size={21} aria-hidden="true" />
+      <div>
+        <strong>Affected buses · {live.rail.busAdvisory.services.join(", ")}</strong>
+        {live.rail.busAdvisory.skippedStops.length > 0 && <p>Skipped stops · {live.rail.busAdvisory.skippedStops.map((code, index) =>
+          <span className="cv-bus-stop-inline" key={code}>{index > 0 && " · "}
+            <a href={busStopLink(code)} target="_blank" rel="noopener noreferrer">{code}</a>
+          </span>
+        )}</p>}
+        <small>LTA advisory · {live.rail.detail}</small>
+      </div>
+    </section>}
+    <BackupDirections participants={participants} exit={exit}
       destination={current.id === "venue-clarke-quay" ? "Clarke Quay" : "Dhoby Ghaut"}
       affectedLines={disruption.active ? ["CCL"] : live?.rail?.affectedLines ?? []}
+      affectedSegments={live?.rail?.affectedSegments ?? []}
       simulated={disruption.active} roadIncident={live?.roads?.incident} />
     <details className="cv-details cv-backup-spot" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Compare a second meeting spot</summary>
@@ -172,7 +190,7 @@ export function TravelOverview({ travel, participants }: {
             <div className="cv-route-comparison">
               <span><strong>{current.name}</strong>
                 {previous.eta ? `${previous.journeyMinutes} min · ${previous.eta} SGT · ${previous.eta <= travel.meetingTime ? "On time" : "Late risk"}` : "ETA private"}
-                <span>{previous.lineSummary}</span>
+                <span>{routeToMeetingPoint(previous.lineSummary, exit)}</span>
                 {origin && <a href={directions(current.name, origin, "driving")} target="_blank" rel="noopener noreferrer">Driving directions to {current.name}</a>}
               </span>
               <span><strong>{alternate.name}</strong>
