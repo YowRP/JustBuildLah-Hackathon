@@ -48,46 +48,12 @@ interface GuestStatus {
   result: MeetupResult | null;
 }
 
-interface OutingStop {
-  name: string;
-  place: string;
-  start: string;
-  minutes: number;
-  cost: number;
-  source: string;
-}
-
-interface OutingPlan {
-  activity: OutingStop;
-  dinner: OutingStop & { walk: number };
-  total: number;
-  finish: string;
-  transport: number;
-  reason: string;
-  revision: { beforeDinner: string; beforeTime: string; beforeTotal: number } | null;
-  cheaper: boolean;
-}
-
-export interface OutingState {
-  date: string;
-  version: number;
-  publishedVersion: number;
-  proposal: OutingPlan | null;
-  approvals: { label: string; approved: boolean }[];
-  selfApproved: boolean;
-  everyoneReplied: boolean;
-  result: MeetupResult | null;
-}
-
 interface SharedApi {
   create: { id: string; host: string; tokens: string[] };
   host: { guests: Guest[]; brief: string; result: MeetupResult | null; outing?: boolean };
   guest: GuestStatus;
   reply: { ok: true };
   confirm: { ok: true };
-  outing: OutingState;
-  "outing-propose": { ok: true; blocked?: { reason: string; suggestion: string; canTryCheaper?: boolean } };
-  "outing-approve": { ok: true };
 }
 
 class MeetupRequestError extends Error {

@@ -4,7 +4,6 @@ import { INITIAL_PARTICIPANTS, PREFERENCE_LABELS } from "./contract";
 import type { ConfirmedMeetupView, JointRecommendation, ParticipantPrivateInput, PlanResponse, ScenarioId } from "./contract";
 import { openTravel } from "./TravelOverview";
 import { TravelPanel } from "./TravelPanel";
-import { OutingReview } from "./OutingReview";
 import { ARRIVAL_BUFFER_MINUTES, getDepartureAdvice } from "./departure";
 import {
   loadHost, meetupUrl, parseMeetupFragment, participant, sharedPost, stations, useMeetupStatus, validReply,
@@ -71,8 +70,6 @@ function CreateMeetup() {
   const [brief, setBrief] = useState("");
   const [group, setGroup] = useState<GuestType>("friends");
   const [count, setCount] = useState(1);
-  const [outing, setOuting] = useState(false);
-  const [date, setDate] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Singapore" }).format(new Date()));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -82,7 +79,7 @@ function CreateMeetup() {
     setError("");
     try {
       const labels = Array.from({ length: count }, (_, index) => `${guestTypes[group]} ${index + 1}`);
-      const { id, host } = await sharedPost("create", { brief, labels, ...(outing ? { outingDate: date } : {}) });
+      const { id, host } = await sharedPost("create", { brief, labels });
       window.location.replace(meetupUrl("host", { id, token: host }));
     } catch (problem) {
       setError(errorMessage(problem));
@@ -95,19 +92,6 @@ function CreateMeetup() {
       <div className="cv-card-head"><h2>Plan a meetup together</h2></div>
       <p>Send each guest their own link. They can reply from their phone without an account.</p>
       <form className="cv-shared-form" onSubmit={(event) => { event.preventDefault(); void create(); }}>
-        <label className="cv-shared-field">Plan type
-          <select value={outing ? "outing" : "meetup"} disabled={pending} onChange={(event) => {
-            const next = event.target.value === "outing";
-            setOuting(next);
-            if (next && count === 1) setCount(4);
-          }}>
-            <option value="meetup">Meetup</option>
-            <option value="outing">Craft and dinner · demo</option>
-          </select>
-        </label>
-        {outing && <label className="cv-shared-field">Outing date
-          <input type="date" required value={date} disabled={pending} onChange={(event) => setDate(event.target.value)} />
-        </label>}
         <label className="cv-shared-field">Meetup brief
           <textarea rows={3} required maxLength={500} placeholder="Friday dinner after work"
             disabled={pending} value={brief} onChange={(event) => setBrief(event.target.value)} />
@@ -138,12 +122,11 @@ function CreateMeetup() {
   );
 }
 
-function ReplyFields({ value, disabled, onChange, legend, outing = false }: {
+function ReplyFields({ value, disabled, onChange, legend }: {
   value: MeetupReply;
   disabled: boolean;
   onChange: (reply: MeetupReply) => void;
   legend: string;
-  outing?: boolean;
 }) {
   return (
     <div className="cv-group-inputs">
@@ -173,7 +156,7 @@ function ReplyFields({ value, disabled, onChange, legend, outing = false }: {
           <label>My budget
             <select value={value.maxBudgetCents}
               onChange={(event) => onChange({ ...value, maxBudgetCents: Number(event.target.value) })}>
-              {(outing ? [45, 55, 65] : [18, 20, 30]).map((amount) => <option key={amount} value={amount * 100}>Up to {"S$" + amount}</option>)}
+              {[18, 20, 30].map((amount) => <option key={amount} value={amount * 100}>Up to {"S$" + amount}</option>)}
             </select>
           </label>
         </div>
@@ -236,8 +219,6 @@ function HostMeetup({ link }: { link: MeetupLink }) {
   const snapshot = JSON.stringify([mine, ...guests.map((guest) => guest.reply)]);
   const currentChoice = choice?.snapshot === snapshot ? choice : undefined;
   const outing = Boolean(status.data?.outing);
-  const hostOutingReply = outing && ![4500, 5500, 6500].includes(mine.maxBudgetCents)
-    ? { ...mine, maxBudgetCents: 5500, availabilityEnd: mine.availabilityEnd === initialReply.availabilityEnd ? "21:15" : mine.availabilityEnd } : mine;
   const myParticipant = participant("host", "You", mine);
   const participants = [myParticipant, ...guests.flatMap(({ slot, label, reply }) =>
     reply ? [participant(`guest-${slot}`, label, reply)] : [])];
@@ -318,9 +299,9 @@ function HostMeetup({ link }: { link: MeetupLink }) {
         <div className="cv-card-head"><h2>Host your meetup</h2></div>
         {status.data ? <>
           <p className="cv-shared-brief">{status.data.brief}</p>
-          {!result && <p>Send a different link to each guest. Bookmark this host page to come back to their replies.</p>}
+          {!result && !outing && <p>Send a different link to each guest. Bookmark this host page to come back to their replies.</p>}
           <p role="status">{replyCount} of {guests.length} guests replied</p>
-          {!result && <ul className="cv-travel-arrivals">
+          {!result && !outing && <ul className="cv-travel-arrivals">
             {guests.map((guest) => <li key={guest.slot}>
               <strong>{guest.label}</strong> · {(guest.replyReceived ?? Boolean(guest.reply)) ? "Replied" : "Waiting for reply"}
               <InviteLink label={guest.label} link={meetupUrl("guest", { id, token: guest.token })} />
@@ -332,10 +313,8 @@ function HostMeetup({ link }: { link: MeetupLink }) {
         {status.error && <p className="cv-banner-error" role="alert">{status.error}</p>}
       </section>
       {outing && !result && <section className="cv-card">
-        <ReplyFields legend="Your outing availability and preferences" value={hostOutingReply} disabled={pending} onChange={saveMine} outing />
-        <p>Group members see the plan, not individual budgets or starting stations.</p>
+        <p>This link belongs to a retired demo. <a href="#">Create a meetup</a> to make a new plan.</p>
       </section>}
-      {outing && <OutingReview link={link} hostReply={hostOutingReply} />}
       {status.data && !outing && !result && (
         <section className="cv-card">
           <div className="cv-card-head"><h2>Pick a place and time</h2></div>
@@ -375,11 +354,11 @@ function GuestMeetup({ link }: { link: MeetupLink }) {
   const load = useCallback((signal: AbortSignal) => sharedPost("guest", { id, token }, signal), [id, token]);
   const status = useMeetupStatus(load, pending);
   const { data } = status;
-  const reply = draft ?? data?.reply ?? saved ?? (data?.outing ? { ...initialReply, maxBudgetCents: 5500, availabilityEnd: "21:15" } : initialReply);
+  const reply = draft ?? data?.reply ?? saved ?? initialReply;
   const confirmedReply = data?.reply ?? saved;
 
   async function submit() {
-    if (!validReply(reply) || data?.result) return;
+    if (!validReply(reply) || data?.result || data?.outing) return;
     setPending(true);
     setError("");
     try {
@@ -400,10 +379,11 @@ function GuestMeetup({ link }: { link: MeetupLink }) {
         {data ? <>
           <p><strong>{data.label}</strong></p>
           <p className="cv-shared-brief">{data.brief}</p>
-          {data.result ? <p role="status">Your host confirmed the meetup.</p> : (
+          {data.result ? <p role="status">Your host confirmed the meetup.</p> : data.outing
+            ? <p>This link belongs to a retired demo. Ask your host for a new meetup link.</p> : (
             <form className="cv-shared-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
               <p>Your host uses your reply to find a place and time. The meetup shares your estimated arrival with the group.</p>
-              <ReplyFields legend="Your availability and preferences" disabled={pending} value={reply} onChange={setDraft} outing={data.outing} />
+              <ReplyFields legend="Your availability and preferences" disabled={pending} value={reply} onChange={setDraft} />
               {!validReply(reply) && <p role="status">Choose a start time before your finish time.</p>}
               <button className="cv-btn-primary" disabled={pending || !validReply(reply)}>
                 {pending ? "Saving…" : confirmedReply ? "Update reply" : "Send reply"}
@@ -417,7 +397,6 @@ function GuestMeetup({ link }: { link: MeetupLink }) {
         {status.error && <p className="cv-banner-error" role="alert">{status.error}</p>}
         {error && !data?.result && <p className="cv-banner-error" role="alert">{error}</p>}
       </section>
-      {data?.outing && <OutingReview link={link} />}
       {data?.result && <>
         <GroupArrivals result={data.result} />
       </>}

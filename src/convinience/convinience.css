@@ -1288,27 +1288,6 @@ body {
   content: "";
 }
 
-.cv-outing-stops {
-  display: grid;
-  gap: 12px;
-  padding-left: 1.25rem;
-}
-
-.cv-outing-stops li {
-  padding: 8px 12px;
-  border-left: 2px solid #c6a568;
-}
-
-.cv-outing-stops li span,
-.cv-outing-stops li a {
-  display: block;
-  margin-top: 4px;
-}
-
-.cv-outing-review > button + button {
-  margin-left: 8px;
-}
-
 .cv-journey-map { margin-block: 1rem 1.25rem; }
 .cv-journey-map-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
 .cv-journey-map-heading h3 { margin: 0; }
