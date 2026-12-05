@@ -1308,3 +1308,15 @@ body {
 .cv-outing-review > button + button {
   margin-left: 8px;
 }
+
+.cv-journey-map { margin-block: 1rem 1.25rem; }
+.cv-journey-map-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.cv-journey-map-heading h3 { margin: 0; }
+.cv-journey-map-canvas { height: clamp(19rem, 48vw, 30rem); border: 1px solid #bfd1d1; border-radius: .75rem; background: #e9f2f1; z-index: 0; }
+.cv-journey-map-canvas .leaflet-control-attribution img { vertical-align: middle; }
+.cv-journey-pin { display: grid; place-items: center; height: 30px; width: 30px; border-radius: 50%; color: white; border: 2px solid white; font: 700 12px/1 system-ui; box-shadow: 0 1px 4px #173a46; }
+.cv-journey-meetup { border-radius: .55rem; font-size: 17px; }
+.cv-journey-map-legend { display: flex; flex-wrap: wrap; list-style: none; gap: .5rem; padding: 0; }
+.cv-journey-map-legend li, .cv-journey-map-legend button { display: flex; align-items: center; gap: .4rem; }
+.cv-journey-map-legend i { width: .7rem; height: .7rem; border-radius: 50%; }
+.cv-map-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

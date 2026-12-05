@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin, Train } from "lucide-react";
 import { TravelOverview, jumpTo } from "./TravelOverview";
 import { SingaporeRailMapLink } from "./RailDisruptionMap";
+import { GroupJourneyMap, type MapParticipant } from "./GroupJourneyMap";
 import { LiveTravel } from "./LiveTravel";
 import { routeToMeetingPoint, stationExit } from "./rendezvous";
 import type { ConfirmedMeetupView, ParticipantLiveCard, ParticipantPrivateInput, ScenarioId } from "./contract";
@@ -37,11 +38,13 @@ function RouteComparison({ person, meetingTime, exit }: {
   );
 }
 
-export function TravelPanel({ travel, participants, pending, updateTravel, overviewParticipants = participants }: {
+export function TravelPanel({ travel, participants, pending, updateTravel, overviewParticipants = participants, mapParticipants, meetingDate }: {
   travel: ConfirmedMeetupView;
   participants: ParticipantPrivateInput[];
   pending: boolean;
   overviewParticipants?: ParticipantPrivateInput[];
+  mapParticipants?: MapParticipant[];
+  meetingDate?: string;
   updateTravel: (scenario: ScenarioId, useBackupRoute?: boolean) => Promise<void>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -58,10 +61,10 @@ export function TravelPanel({ travel, participants, pending, updateTravel, overv
       setOverview(travel);
     } else {
       void import("../demo/engine.js").then(({ computeConfirmedMeetup }) => {
-        if (active) setOverview(computeConfirmedMeetup({
+        if (active) setOverview({ ...computeConfirmedMeetup({
           venueId: travel.venueId, meetingTime: travel.meetingTime, participants: overviewParticipants,
           scenarioId: travel.scenarioId, useBackupRoute: travel.participantCards.some((person) => person.usingBackupRoute),
-        }) as ConfirmedMeetupView);
+        }) as ConfirmedMeetupView, venueName: travel.venueName });
       });
     }
     return () => { active = false; };
@@ -81,6 +84,8 @@ export function TravelPanel({ travel, participants, pending, updateTravel, overv
         <button className="cv-btn-secondary" disabled={pending}
           onClick={() => void updateTravel("rain_mrt_disruption")}>Try a disruption example</button>
       )}
+      <GroupJourneyMap travel={overview} participants={mapParticipants ?? participants}
+        meetingDate={meetingDate} privateOrigins={overviewParticipants !== participants || Boolean(mapParticipants)} />
       <LiveTravel key={travel.venueId} travel={travel} participants={participants} />
       <details className="cv-details" open={disruption.active || undefined}>
         <summary>Disruption demo and sample routes</summary>
